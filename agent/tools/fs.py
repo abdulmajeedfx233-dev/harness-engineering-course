@@ -14,11 +14,16 @@ class Workspace:
         return full
 
     def read_file(self, path):
-        with open(self.path(path), encoding="utf-8") as f:
+        full = self.path(path)
+        if not os.path.isfile(full):           # our own words: no real paths leak out
+            raise ValueError(f"there is no file called {path}")
+        with open(full, encoding="utf-8") as f:
             return f.read()
 
     def list_dir(self, path):
         folder = self.path(path)
+        if not os.path.isdir(folder):
+            raise ValueError(f"there is no folder called {path}")
         names = []
         for name in sorted(os.listdir(folder)):
             if os.path.isdir(os.path.join(folder, name)):

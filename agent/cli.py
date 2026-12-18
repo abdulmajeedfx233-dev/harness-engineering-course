@@ -5,7 +5,7 @@ import os
 import shutil
 import tempfile
 
-from agent.demo import REFUND_FIX
+from agent.demo import ORDERS_DOCSTRING, REFUND_FIX
 from agent.loop import run_agent
 from agent.providers.scripted import ScriptedToolModel
 from agent.tools.coding import coding_tools
@@ -27,14 +27,29 @@ def copy_project(dest):
     return dest
 
 
-def diff_against_original(workspace, path):
-    """Unified diff of one file: the original project's copy vs the workspace's."""
-    with open(os.path.join(PROJECT, path), encoding="utf-8") as f:
-        before = f.read().splitlines()
-    with open(os.path.join(workspace, path), encoding="utf-8") as f:
-        after = f.read().splitlines()
-    return list(difflib.unified_diff(before, after, "before/" + path,
-                                     "after/" + path, lineterm=""))
+def snapshot(workspace):
+    """The text of every file in the workspace's shop/ folder, by path."""
+    texts = {}
+    for name in sorted(os.listdir(os.path.join(workspace, "shop"))):
+        if name.endswith(".py"):
+            with open(os.path.join(workspace, "shop", name), encoding="utf-8") as f:
+                texts["shop/" + name] = f.read()
+    return texts
+
+
+def show_changes(before, after):
+    """A unified diff of every file that this run changed or added."""
+    lines = []
+    for path in after:
+        old = before.get(path, "")
+        if old != after[path]:
+            lines.extend(difflib.unified_diff(old.splitlines(), after[path].splitlines(),
+                                              "before/" + path, "after/" + path, lineterm=""))
+    return lines
+
+
+# The prepared answers the stand-in model can replay.
+SCRIPTS = {"refund": REFUND_FIX, "docstring": ORDERS_DOCSTRING}
 
 
 def make_parser():
@@ -42,6 +57,8 @@ def make_parser():
     parser.add_argument("command", choices=["run"])
     parser.add_argument("task", help="what you want done (the scripted model ignores it)")
     parser.add_argument("--max-steps", type=int, default=20)
+    parser.add_argument("--script", choices=sorted(SCRIPTS), default="refund",
+                        help="which prepared answers the stand-in model replays")
     parser.add_argument("--workspace", help="a folder to work in (default: a new temp folder)")
     return parser
 
@@ -52,6 +69,7 @@ def main(argv=None, input_fn=input, print_fn=print):
     if not os.path.exists(os.path.join(workspace, "shop")):
         copy_project(workspace)
     print_fn(f"workspace: {workspace} (a copy; your real shop/ is never touched)")
+    before = snapshot(workspace)
 
     def approve(call):                       # Level 2 stub: NOT real safety (Level 10)
         lines = len(call["args"]["content"].splitlines())
@@ -65,12 +83,12 @@ def main(argv=None, input_fn=input, print_fn=print):
         flag = "ERROR " if result["is_error"] else ""
         print_fn(f"step {step}  {call['name']} {target} -> {flag}{first_line}")
 
-    result = run_agent(args.task, ScriptedToolModel(REFUND_FIX),
+    result = run_agent(args.task, ScriptedToolModel(SCRIPTS[args.script]),
                        coding_tools(workspace), system=SYSTEM_PROMPT,
                        max_steps=args.max_steps, approve=approve,
                        transcript=Transcript(os.path.join(workspace, "runs", "agent.jsonl")),
                        report=report)
     print_fn(f"{result.stop} after {result.steps} steps: {result.text}")
-    for line in diff_against_original(workspace, "shop/refunds.py"):
+    for line in show_changes(before, snapshot(workspace)):
         print_fn(line)
     return 0 if result.stop == "done" else 1
