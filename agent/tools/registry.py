@@ -2,7 +2,7 @@
 from agent.schema import tool_result
 from agent.tools.validate import validate
 
-MAX_RESULT_CHARS = 3000    # longer results are cut; Level 3 does this properly
+MAX_RESULT_CHARS = 3000    # the safety net: no result is ever longer than this
 
 
 class Tool:
@@ -16,17 +16,18 @@ class Tool:
         self.needs_ok = needs_ok           # True: a person must approve each call
 
 
-def clip(text):
+def clip(text, limit=MAX_RESULT_CHARS):
     """Cut a long result, and say how much was cut."""
-    if len(text) <= MAX_RESULT_CHARS:
+    if len(text) <= limit:
         return text
-    hidden = len(text) - MAX_RESULT_CHARS
-    return text[:MAX_RESULT_CHARS] + f"\n[cut: {hidden} more characters not shown]"
+    hidden = len(text) - limit
+    return text[:limit] + f"\n[cut: {hidden} more characters not shown]"
 
 
 class Registry:
-    def __init__(self):
+    def __init__(self, max_chars=MAX_RESULT_CHARS):
         self.tools = {}                    # name -> Tool
+        self.max_chars = max_chars         # Level 3's tools keep their own, tighter limits
 
     def add(self, tool):
         self.tools[tool.name] = tool
@@ -60,4 +61,4 @@ class Registry:
         except Exception as err:                 # anything that goes wrong inside
             return tool_result(call["id"], f"{name} failed: "
                                f"{type(err).__name__}: {err}", is_error=True)
-        return tool_result(call["id"], clip(str(output)))
+        return tool_result(call["id"], clip(str(output), self.max_chars))

@@ -1,4 +1,4 @@
-"""python -m agent run "task": the Level 2 coding agent, on a throwaway copy of the shop."""
+"""python -m agent run "task": the coding agent, on a throwaway copy of the shop."""
 import argparse
 import difflib
 import os
@@ -6,9 +6,11 @@ import shutil
 import tempfile
 
 from agent.demo import ORDERS_DOCSTRING, REFUND_FIX
+from agent.demo_edit import DOCSTRING_EDIT, REFUND_EDIT
 from agent.loop import run_agent
 from agent.providers.scripted import ScriptedToolModel
 from agent.tools.coding import coding_tools
+from agent.tools.precise import precise_tools
 from agent.transcript import Transcript
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,12 +50,37 @@ def show_changes(before, after):
     return lines
 
 
-# The prepared answers the stand-in model can replay.
-SCRIPTS = {"refund": REFUND_FIX, "docstring": ORDERS_DOCSTRING}
+# The prepared answers the stand-in model can replay, and the tools they were written for.
+SCRIPTS = {"refund": (REFUND_FIX, coding_tools),
+           "docstring": (ORDERS_DOCSTRING, coding_tools),
+           "refund-edit": (REFUND_EDIT, precise_tools),
+           "docstring-edit": (DOCSTRING_EDIT, precise_tools)}
+
+
+def question(call):
+    """What a person reads before they say yes: the change itself, if it's small."""
+    name, args = call["name"], call["args"]
+    if name == "replace_text":
+        changes = difflib.ndiff(args["old_text"].splitlines(), args["new_text"].splitlines())
+        shown = [line for line in changes if not line.startswith("?")]
+        return "\n".join(shown) + f"\nallow this change in {args['path']}? [y/N] "
+    if name == "run_command":
+        return f"allow run_command: {args['command']} ? [y/N] "
+    lines = len(args["content"].splitlines())
+    kind = "new file" if name == "create_file" else "whole file"
+    return f"allow {name} {args['path']} ({lines} lines, {kind})? [y/N] "
+
+
+def target(args):
+    """The one input worth showing in the report."""
+    for box in ("path", "text", "name", "command"):
+        if box in args:
+            return args[box]
+    return ""
 
 
 def make_parser():
-    parser = argparse.ArgumentParser(description="Level 2 coding agent (scripted model).")
+    parser = argparse.ArgumentParser(description="The coding agent (scripted model).")
     parser.add_argument("command", choices=["run"])
     parser.add_argument("task", help="what you want done (the scripted model ignores it)")
     parser.add_argument("--max-steps", type=int, default=20)
@@ -72,19 +99,16 @@ def main(argv=None, input_fn=input, print_fn=print):
     before = snapshot(workspace)
 
     def approve(call):                       # Level 2 stub: NOT real safety (Level 10)
-        lines = len(call["args"]["content"].splitlines())
-        answer = input_fn(f"allow {call['name']} {call['args']['path']} "
-                          f"({lines} lines, whole file)? [y/N] ")
-        return answer.strip().lower() == "y"
+        return input_fn(question(call)).strip().lower() == "y"
 
     def report(step, call, result):
-        target = call["args"].get("path", "")
         first_line = result["content"].splitlines()[0] if result["content"] else ""
         flag = "ERROR " if result["is_error"] else ""
-        print_fn(f"step {step}  {call['name']} {target} -> {flag}{first_line}")
+        print_fn(f"step {step}  {call['name']} {target(call['args'])} -> {flag}{first_line}")
 
-    result = run_agent(args.task, ScriptedToolModel(SCRIPTS[args.script]),
-                       coding_tools(workspace), system=SYSTEM_PROMPT,
+    replies, toolset = SCRIPTS[args.script]
+    result = run_agent(args.task, ScriptedToolModel(replies),
+                       toolset(workspace), system=SYSTEM_PROMPT,
                        max_steps=args.max_steps, approve=approve,
                        transcript=Transcript(os.path.join(workspace, "runs", "agent.jsonl")),
                        report=report)
