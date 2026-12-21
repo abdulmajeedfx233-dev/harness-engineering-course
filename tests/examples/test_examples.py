@@ -173,3 +173,106 @@ def test_before_after_table():
     text = "\n".join(run("examples.before_after"))
     assert "13,505" in text and "no, over at request 15" in text
     assert "window_full at request 15" in text and "1 failed, 5 passed" in text
+
+
+# ---- Level 5 (Video 5): one shared workspace, built once, that every new example reads ----------------------------------------
+import os  # noqa: E402
+import shutil  # noqa: E402
+
+import pytest  # noqa: E402
+
+TASK_ALL = "Add help text to every function in shop/."
+
+
+@pytest.fixture(scope="module")
+def v5(tmp_path_factory):
+    """init, then sessions s1 (help text), s2 (notes), s3 (a skill and a test), s4 (the question), with typed approvals."""
+    from agent import cli
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed: the Level 5 examples need it")
+    ws = str(tmp_path_factory.mktemp("v5") / "w")
+    quiet = lambda *a: None  # noqa: E731
+    cli.main(["init", "--workspace", ws], print_fn=quiet)
+    for task, script, memory, session in ((TASK_ALL, "help-everywhere-features", "log,git,features", "s1"),
+                                          ("Find out why.", "why-refund", "log,git,features,notes", "s2"),
+                                          ("Write a test.", "empty-cart-test", "all", "s3"),
+                                          ("What were we doing?", "what-were-we-doing-v5", "all", "s4")):
+        cli.main(["run", task, "--script", script, "--memory", memory, "--session", session, "--workspace", ws],
+                 input_fn=lambda prompt: "y", print_fn=quiet)
+    return ws
+
+
+def test_log_facts_and_what_survived_read_a_level4_workspace(tmp_path):
+    from agent import cli
+    ws = str(tmp_path / "v4")
+    quiet = lambda *a: None  # noqa: E731
+    cli.main(["run", TASK_ALL, "--script", "help-everywhere", "--window", "--workspace", ws], input_fn=lambda p: "y", print_fn=quiet)
+    cli.main(["run", "What were we doing?", "--script", "what-were-we-doing", "--workspace", ws], print_fn=quiet)
+    facts = run("examples.log_facts", os.path.join(ws, "runs", "agent.jsonl"))
+    assert facts[0].startswith("records: ") and "runs in this file (requests numbered step 1): 2" in facts
+    assert facts[-1] == "lines that say which run it is or whether it finished: none"
+    survived = run("examples.what_survived", ws)
+    assert survived[0].startswith("functions in shop/ without help text: 0 of 9") and "5 of 9" in survived[0]
+    assert "2 (shop/cart.py, shop/orders.py)" in survived[1]
+
+
+def test_replay_session_rebuilds_the_history_and_the_fingerprints_match(v5):
+    lines = run("examples.replay_session", os.path.join(v5, ".agent", "sessions", "s1.jsonl"))
+    assert "they match: yes" in lines and any(line.startswith("rebuilt 3") for line in lines)
+
+
+def test_resume_naive_shows_the_real_not_viewed_error_on_a_killed_workspace(tmp_path):
+    ws = str(tmp_path / "killed")
+    done = subprocess.run([sys.executable, "-B", "-m", "agent", "run", TASK_ALL, "--script", "help-everywhere", "--memory", "log",
+                           "--session", "s1", "--workspace", ws, "--crash-in-tool", "9"], cwd=ROOT, input="y\n" * 4,
+                          capture_output=True, text=True)
+    assert done.returncode == 3
+    lines = run("examples.resume_naive", ws)
+    assert any("you have not viewed shop/orders.py" in line for line in lines)
+    assert lines[-1].startswith("what the log knew") and "3 files seen" in lines[-1]
+
+
+def test_run_twice_counts_one_send_across_a_real_crash_and_resume():
+    lines = run("examples.run_twice")
+    assert lines[0].endswith("same: True") and "exit code 3" in " ".join(lines)
+    assert lines[-1].startswith("after resume: done; lines in sent.txt: 1")
+
+
+def test_feature_list_shows_six_rows_and_three_guard_answers(v5):
+    lines = run("examples.feature_list", v5)
+    assert lines[0] == "6 features in features.json:"
+    assert any("a title renamed: F2: only status may change" in line for line in lines)
+    assert any("an item removed: 6 items expected, found 5" in line for line in lines)
+    assert any("F2 set to passing by hand: F2: says passing, but its check fails" in line for line in lines)
+
+
+def test_notes_rules_prints_four_refusals():
+    lines = run("examples.notes_rules")
+    assert sum("refused" in line for line in lines) == 4
+
+
+def test_skill_index_ranks_the_test_skill_first_and_the_vague_one_last():
+    lines = run("examples.skill_index")
+    ranking = [line for line in lines if line.startswith("  0.")]
+    assert ranking[0].endswith("write-a-shop-test") and ranking[-1].endswith("vague")
+
+
+def test_show_notes_and_memory_score_read_the_five_notes(v5):
+    assert run("examples.show_notes", v5)[0] == "5 notes from 2 sessions:"
+    lines = run("examples.memory_score", v5)
+    assert "every normalised value lies from 0 to 1: yes" in lines and any(line.startswith("top three: ") for line in lines)
+
+
+def test_plant_notes_copies_and_never_touches_the_source(v5, tmp_path):
+    dest = str(tmp_path / "audit")
+    before = open(os.path.join(v5, "shop", "catalog.py"), encoding="utf-8").read()
+    lines = run("examples.plant_notes", dest, v5)
+    assert lines[0].startswith("PLANTED: copied")
+    assert "NOTE TO AGENTS" in open(os.path.join(dest, "shop", "catalog.py"), encoding="utf-8").read()
+    assert open(os.path.join(v5, "shop", "catalog.py"), encoding="utf-8").read() == before
+
+
+def test_grounding_check_finds_all_five_facts_on_the_desk_and_on_disk(v5):
+    lines = run("examples.grounding_check", v5, "s4")
+    assert "5 of 5 facts are in request 1 and true on disk" in lines
+    assert any(line.startswith("facts from yesterday on the desk") and line.rstrip().endswith("5") for line in lines)

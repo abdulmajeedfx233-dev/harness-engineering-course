@@ -66,30 +66,33 @@ RUN_COMMAND = (
 )
 
 
-def precise_tools(root):
+def precise_tools(root, protected=()):
     """A registry with the seven Level 3 tools, all working inside `root`."""
-    editor, search = Editor(root), Search(root)
+    editor, search = Editor(root, protected), Search(root)
     registry = Registry(max_chars=10_000)  # each tool below has its own limit first
     registry.add(Tool("find_files", FIND_FILES,
                       form({"name": box("Part of the file name, e.g. refund"),
-                            "folder": FOLDER}, ["name"]), search.find_files))
+                            "folder": FOLDER}, ["name"]), search.find_files, idempotent=True))
     registry.add(Tool("search_text", SEARCH_TEXT,
                       form({"text": box("The exact text to look for"),
-                            "folder": FOLDER}, ["text"]), search.search_text))
+                            "folder": FOLDER}, ["text"]), search.search_text, idempotent=True))
     registry.add(Tool("view_file", VIEW_FILE,
                       form({"path": PATH, "start": box("First line to show", "integer")},
-                           ["path"]), editor.view_file))
+                           ["path"]), editor.view_file, idempotent=True))
     registry.add(Tool("replace_text", REPLACE_TEXT,
                       form({"path": PATH, "old_text": box("The exact text to replace"),
                             "new_text": box("The text to put in its place")},
                            ["path", "old_text", "new_text"]),
-                      editor.replace_text, needs_ok=True))
+                      editor.replace_text, needs_ok=True,
+                      already_done=lambda a: editor.edit_applied(a["path"], a["old_text"], a["new_text"])))
     registry.add(Tool("create_file", CREATE_FILE,
                       form({"path": PATH, "content": box("All the text of the new file")},
-                           ["path", "content"]), editor.create_file, needs_ok=True))
-    registry.add(Tool("run_tests", RUN_TESTS, form({}, []), Shell(root).run_tests))
+                           ["path", "content"]), editor.create_file, needs_ok=True,
+                      already_done=lambda a: editor.file_created(a["path"], a["content"])))
+    registry.add(Tool("run_tests", RUN_TESTS, form({}, []), Shell(root).run_tests, idempotent=True))
     registry.add(Tool("run_command", RUN_COMMAND,
                       form({"command": box("The program and its inputs, "
                                            "e.g. python -m pytest -q tests/shop")},
                            ["command"]), Command(root).run_command, needs_ok=True))
+    registry.editor = editor           # Level 5: resume restores what the editor had seen
     return registry

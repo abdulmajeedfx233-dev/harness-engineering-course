@@ -1,6 +1,7 @@
 """Level 3 file tools: look at part of a file, change one spot, make a new file."""
 import ast
 import difflib
+import hashlib
 import os
 
 from agent.tools.fs import Workspace
@@ -40,10 +41,51 @@ def places(text, piece):
     return lines
 
 
+def digest(text):
+    """A fingerprint of a file's text: sha256, the first 12 hex characters."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
 class Editor:
-    def __init__(self, root):
+    def __init__(self, root, protected=()):
         self.workspace = Workspace(root)   # the same fence as in Level 2
-        self.seen = {}                     # path -> the file's text when last viewed
+        self.seen = {}                     # path -> fingerprint of the text when last viewed (Level 5: not the text)
+        self.protected = tuple(protected)  # paths the harness keeps for itself
+        self.on_seen = None                # called as on_seen(path, fingerprint) after every view and save
+
+    def note_seen(self, path, text):
+        self.seen[path] = digest(text)
+        if self.on_seen:
+            self.on_seen(path, self.seen[path])
+
+    def restore_seen(self, path, fingerprint):
+        """Resume: put back what the killed process knew."""
+        self.seen[path] = fingerprint
+
+    def refuse_protected(self, path):
+        clean = path.replace("\\", "/")
+        while clean.startswith("./"):
+            clean = clean[2:]
+        for kept in self.protected:
+            if clean == kept or (kept.endswith("/") and clean.startswith(kept)):
+                raise ValueError(f"{path} is kept by the harness. Use mark_feature to ask for a check.")
+
+    def edit_applied(self, path, old_text, new_text):
+        """Resume check for a replace_text in doubt: is the new text there once, and the old text gone?"""
+        text = self.load(path)
+        if "\r\n" in text:
+            old_text, new_text = old_text.replace("\n", "\r\n"), new_text.replace("\n", "\r\n")
+        if text.count(new_text) != 1:
+            return False
+        return old_text not in text.replace(new_text, "")
+
+    def file_created(self, path, content):
+        """Resume check for a create_file in doubt: the file exists with exactly that text."""
+        full = self.workspace.path(path)
+        if not os.path.isfile(full):
+            return False
+        with open(full, encoding="utf-8", newline="") as f:
+            return f.read() == content
 
     def load(self, path):
         full = self.workspace.path(path)
@@ -57,7 +99,7 @@ class Editor:
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "w", encoding="utf-8", newline="") as f:
             f.write(text)
-        self.seen[path] = text             # the model knows this version now
+        self.note_seen(path, text)         # the model knows this version now
 
     def did_you_mean(self, path):
         """The closest real name in the same folder, if there is one."""
@@ -73,7 +115,7 @@ class Editor:
     def view_file(self, path, start=1):
         """Show up to 100 lines, numbered, and say which part this is."""
         text = self.load(path)
-        self.seen[path] = text
+        self.note_seen(path, text)
         lines = text.splitlines()
         if start < 1 or start > max(len(lines), 1):
             raise ValueError(f"start must be between 1 and {len(lines)}, "
@@ -87,6 +129,7 @@ class Editor:
 
     def replace_text(self, path, old_text, new_text):
         """Change one spot. If anything is unclear, change nothing and say why."""
+        self.refuse_protected(path)
         text = self.fresh(path)
         if "\r\n" in text:                # a Windows file: use its line endings
             old_text = old_text.replace("\n", "\r\n")
@@ -106,7 +149,7 @@ class Editor:
         if path not in self.seen:
             raise ValueError(f"you have not viewed {path}. Nothing was changed.\n"
                              "View it first, then change it.")
-        if self.seen[path] != text:
+        if self.seen[path] != digest(text):
             raise ValueError(f"{path} has changed since you viewed it. "
                              "Nothing was changed.\nView it again, then change it.")
         return text
@@ -136,6 +179,7 @@ class Editor:
 
     def create_file(self, path, content):
         """Only for new files: an existing file is never replaced."""
+        self.refuse_protected(path)
         if os.path.exists(self.workspace.path(path)):
             raise ValueError(f"{path} already exists. Nothing was changed.\n"
                              "Use replace_text to change it.")

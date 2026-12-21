@@ -8,12 +8,15 @@ MAX_RESULT_CHARS = 3000    # the safety net: no result is ever longer than this
 class Tool:
     """One tool: a name and description for the model, a schema, and a function."""
 
-    def __init__(self, name, description, schema, func, needs_ok=False):
+    def __init__(self, name, description, schema, func, needs_ok=False,
+                 idempotent=False, already_done=None):
         self.name = name                   # what the model calls it
         self.description = description     # when and how to use it, for the model
         self.schema = schema               # JSON Schema for its inputs
         self.func = func                   # the Python function that does the work
         self.needs_ok = needs_ok           # True: a person must approve each call
+        self.idempotent = idempotent       # Level 5: running it twice is the same as once
+        self.already_done = already_done   # Level 5: already_done(args) -> was its effect made?
 
 
 def clip(text, limit=MAX_RESULT_CHARS):
@@ -40,7 +43,7 @@ class Registry:
                          "schema": tool.schema})
         return defs
 
-    def dispatch(self, call, approve=None):
+    def dispatch(self, call, approve=None, before_run=None):
         """Run one tool call. Never raises: every problem becomes an error result."""
         name = call["name"]
         if name not in self.tools:
@@ -56,6 +59,8 @@ class Registry:
         if tool.needs_ok and (approve is None or not approve(call)):
             return tool_result(call["id"], f"A person declined {name}. Do not retry "
                                "it; say what you wanted to do instead.", is_error=True)
+        if before_run:
+            before_run()                         # Level 5: the log says "about to run" first
         try:
             output = tool.func(**call["args"])   # {"path": "x"} becomes path="x"
         except Exception as err:                 # anything that goes wrong inside

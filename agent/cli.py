@@ -3,11 +3,13 @@ import argparse
 import difflib
 import os
 import shutil
+import sys
 import tempfile
 
 from agent.demo import ORDERS_DOCSTRING, REFUND_FIX
 from agent.context.clearing import ClearRule
 from agent.context.window import Window
+from agent.demo_memory import MEMORY_SCRIPTS
 from agent.demo_edit import DOCSTRING_EDIT, HELP_EVERYWHERE, REFUND_EDIT, WHAT_WERE_WE_DOING
 from agent.loop import run_agent
 from agent.providers.scripted import ScriptedToolModel
@@ -81,6 +83,8 @@ SCRIPTS = {"refund": (REFUND_FIX, coding_tools),
            "docstring-edit": (DOCSTRING_EDIT, precise_tools),
            "help-everywhere": (HELP_EVERYWHERE, precise_tools),
            "what-were-we-doing": (WHAT_WERE_WE_DOING, precise_tools)}
+for _name, _replies in MEMORY_SCRIPTS.items():            # Level 5: the memory demos use the same precise tools
+    SCRIPTS[_name] = (_replies, precise_tools)
 
 
 def question(call):
@@ -99,7 +103,7 @@ def question(call):
 
 def target(args):
     """The one input worth showing in the report."""
-    for box in ("path", "text", "name", "command"):
+    for box in ("path", "text", "name", "command", "id"):
         if box in args:
             return args[box]
     return ""
@@ -107,7 +111,7 @@ def target(args):
 
 def make_parser():
     parser = argparse.ArgumentParser(description="The coding agent (scripted model).")
-    parser.add_argument("command", choices=["run"])
+    parser.add_argument("command", choices=["run"])   # also: init, resume, sessions, status, revert, tidy-notes
     parser.add_argument("task", help="what you want done (the scripted model ignores it)")
     parser.add_argument("--max-steps", type=int, default=20)
     parser.add_argument("--script", choices=sorted(SCRIPTS), default="refund",
@@ -117,11 +121,53 @@ def make_parser():
                         help="Level 4: system.md and notes, batched clearing, compaction, a size limit")
     parser.add_argument("--limit", type=int, default=WINDOW_LIMIT,
                         help="the scale-model window in characters (with --window)")
+    parser.add_argument("--memory", default="",
+                        help="Level 5: log,git,features,notes,skills or all (default: none, exactly Level 4)")
+    parser.add_argument("--session", help="Level 5: the name of this session in .agent/sessions/")
+    parser.add_argument("--crash-in-tool", type=int, default=None,
+                        help="Level 5 demo switch: end the process (exit code 3) after step N's tool ran")
     return parser
 
 
-def main(argv=None, input_fn=input, print_fn=print):
+def memory_parser():
+    parser = argparse.ArgumentParser(description="Level 5 commands.")
+    parser.add_argument("command", choices=["init", "resume", "sessions", "status", "revert", "tidy-notes"])
+    parser.add_argument("session", nargs="?", help="resume: the session to carry on")
+    parser.add_argument("--workspace", required=True)
+    parser.add_argument("--detail", help="sessions: show one session in detail")
+    parser.add_argument("--memory", default="", help="status: which parts to include (default: all)")
+    parser.add_argument("--dry-run", action="store_true", help="tidy-notes: say what would change, change nothing")
+    parser.add_argument("--max-steps", type=int, default=20)
+    parser.add_argument("--reference", help="resume: a finished run whose shop/ files this one should equal")
+    return parser
+
+
+def typed(prompt=""):
+    """input(), but when the answers come from a pipe, show them so a log reads like a terminal."""
+    line = input(prompt)
+    if not sys.stdin.isatty():
+        print(line)
+    return line
+
+
+def main(argv=None, input_fn=None, print_fn=print):
+    input_fn = input_fn or typed
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ("init", "resume", "sessions", "status", "revert", "tidy-notes"):
+        from agent.memory import runner
+        args = memory_parser().parse_args(argv)
+        if args.command == "resume":
+            args.session = args.session or "s1"
+            return runner.resume_command(args, input_fn, print_fn)
+        return {"init": lambda: runner.init_command(args, print_fn),
+                "sessions": lambda: runner.sessions_command(args, print_fn),
+                "status": lambda: runner.status_command(args, print_fn),
+                "revert": lambda: runner.revert_command(args, print_fn),
+                "tidy-notes": lambda: runner.tidy_command(args, print_fn)}[args.command]()
     args = make_parser().parse_args(argv)
+    if args.memory:
+        from agent.memory import runner
+        return runner.run_command(args, input_fn, print_fn)
     workspace = args.workspace or tempfile.mkdtemp(prefix="example-shop-")
     if not os.path.exists(os.path.join(workspace, "shop")):
         copy_project(workspace)

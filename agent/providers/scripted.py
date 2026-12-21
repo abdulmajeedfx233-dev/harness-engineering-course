@@ -16,8 +16,9 @@ def answer(text):
 class ScriptedToolModel:
     """Like Level 1's ScriptedModel, but it also receives the tool list."""
 
-    def __init__(self, replies):
+    def __init__(self, replies, start=0):
         self.replies = list(replies)
+        self.start = start     # Level 5: resume at reply start + 1
         self.calls = []        # every request received, in order
         self.tools_seen = []   # the tool names offered with each request
 
@@ -30,7 +31,7 @@ class ScriptedToolModel:
         for tool in tools:
             names.append(tool["name"])
         self.tools_seen.append(names)
-        number = len(self.calls)
+        number = len(self.calls) + self.start
         if number > len(self.replies):
             raise ScriptExhausted("no reply prepared for call " + str(number))
         return self.replies[number - 1]
