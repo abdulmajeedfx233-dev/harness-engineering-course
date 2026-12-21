@@ -6,7 +6,9 @@ import shutil
 import tempfile
 
 from agent.demo import ORDERS_DOCSTRING, REFUND_FIX
-from agent.demo_edit import DOCSTRING_EDIT, REFUND_EDIT
+from agent.context.clearing import ClearRule
+from agent.context.window import Window
+from agent.demo_edit import DOCSTRING_EDIT, HELP_EVERYWHERE, REFUND_EDIT, WHAT_WERE_WE_DOING
 from agent.loop import run_agent
 from agent.providers.scripted import ScriptedToolModel
 from agent.tools.coding import coding_tools
@@ -26,7 +28,29 @@ def copy_project(dest):
     shutil.copytree(os.path.join(PROJECT, "tests", "shop"),
                     os.path.join(dest, "tests", "shop"), ignore=skip)
     shutil.copy(os.path.join(PROJECT, "pyproject.toml"), dest)
+    # D2: the shop's notes live in agent/prompts; each workspace gets them as AGENTS.md
+    shutil.copy(os.path.join(PROJECT, "agent", "prompts", "shop_notes.md"),
+                os.path.join(dest, "AGENTS.md"))
     return dest
+
+
+def read_prompt(name):
+    with open(os.path.join(PROJECT, "agent", "prompts", name), encoding="utf-8") as f:
+        return f.read().strip()
+
+
+# The Level 4 scale-model window and its marks (characters). Tuned so a batch clears once or twice.
+WINDOW_LIMIT = 12_000
+CLEAR_HIGH, CLEAR_LOW, CLEAR_KEEP = 9_000, 6_000, 2
+COMPACT_AT, KEEP_TAIL = 8_500, 6
+
+
+def make_window(workspace, limit=WINDOW_LIMIT):
+    """The Level 4 policy: system.md plus the workspace's AGENTS.md, batched clearing, compaction."""
+    with open(os.path.join(workspace, "AGENTS.md"), encoding="utf-8") as f:
+        notes = f.read().strip()
+    return Window(read_prompt("system.md") + "\n\n" + notes, limit,
+                  ClearRule(CLEAR_HIGH, CLEAR_LOW, CLEAR_KEEP), COMPACT_AT, KEEP_TAIL)
 
 
 def snapshot(workspace):
@@ -54,7 +78,9 @@ def show_changes(before, after):
 SCRIPTS = {"refund": (REFUND_FIX, coding_tools),
            "docstring": (ORDERS_DOCSTRING, coding_tools),
            "refund-edit": (REFUND_EDIT, precise_tools),
-           "docstring-edit": (DOCSTRING_EDIT, precise_tools)}
+           "docstring-edit": (DOCSTRING_EDIT, precise_tools),
+           "help-everywhere": (HELP_EVERYWHERE, precise_tools),
+           "what-were-we-doing": (WHAT_WERE_WE_DOING, precise_tools)}
 
 
 def question(call):
@@ -87,6 +113,10 @@ def make_parser():
     parser.add_argument("--script", choices=sorted(SCRIPTS), default="refund",
                         help="which prepared answers the stand-in model replays")
     parser.add_argument("--workspace", help="a folder to work in (default: a new temp folder)")
+    parser.add_argument("--window", action="store_true",
+                        help="Level 4: system.md and notes, batched clearing, compaction, a size limit")
+    parser.add_argument("--limit", type=int, default=WINDOW_LIMIT,
+                        help="the scale-model window in characters (with --window)")
     return parser
 
 
@@ -107,11 +137,20 @@ def main(argv=None, input_fn=input, print_fn=print):
         print_fn(f"step {step}  {call['name']} {target(call['args'])} -> {flag}{first_line}")
 
     replies, toolset = SCRIPTS[args.script]
+    window = make_window(workspace, args.limit) if args.window else None
     result = run_agent(args.task, ScriptedToolModel(replies),
-                       toolset(workspace), system=SYSTEM_PROMPT,
+                       toolset(workspace), system=SYSTEM_PROMPT, window=window,
                        max_steps=args.max_steps, approve=approve,
                        transcript=Transcript(os.path.join(workspace, "runs", "agent.jsonl")),
                        report=report)
+    if window:
+        for event in window.events:
+            if event["kind"] == "clear":
+                what = f"cleared {event['cleared']} old results"
+            else:
+                what = "compacted the older history into one note"
+            print_fn(f"request {event['step']}: {what}, {event['before']:,} -> {event['after']:,} characters")
+        print_fn("biggest request: " + f"{max(window.sizes()):,} characters (limit {window.limit:,})")
     print_fn(f"{result.stop} after {result.steps} steps: {result.text}")
     for line in show_changes(before, snapshot(workspace)):
         print_fn(line)

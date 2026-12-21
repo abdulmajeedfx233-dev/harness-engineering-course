@@ -1,0 +1,14 @@
+{
+  "_note": "HAND-WRITTEN sample in the documented Messages API shape. Not a real response.",
+  "id": "msg_sample",
+  "type": "message",
+  "role": "assistant",
+  "content": [{"type": "text", "text": "Added the help text. All shop tests pass."}],
+  "stop_reason": "end_turn",
+  "usage": {
+    "input_tokens": 120,
+    "cache_creation_input_tokens": 250,
+    "cache_read_input_tokens": 4000,
+    "output_tokens": 40
+  }
+}

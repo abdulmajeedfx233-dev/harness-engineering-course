@@ -1,4 +1,5 @@
 """The agent loop: call the model, run the tools it asks for, repeat."""
+from agent.context.window import WindowFull
 from agent.messages import Conversation
 from agent.model import ScriptExhausted
 from agent.schema import CUT_OFF, DONE, assistant_message
@@ -8,18 +9,27 @@ class RunResult:
     """How a run ended: why it stopped, the final text, the steps, the history."""
 
     def __init__(self, stop, text, steps, conv):
-        self.stop = stop      # "done", "cut_off", "unexpected", "step_limit" or "error"
+        self.stop = stop      # "done", "cut_off", "unexpected", "step_limit", "window_full" or "error"
         self.text = text      # the final answer, or the reason we stopped
         self.steps = steps    # how many model calls were made
         self.conv = conv      # the whole history, to read afterwards
 
 
 def run_agent(task, model, registry, system="", max_steps=10,
-              approve=None, transcript=None, report=None):
+              approve=None, transcript=None, report=None, window=None):
+    if window is not None:                       # Level 4: the window policy owns the system text
+        system = window.system_text
     conv = Conversation(system=system)
     conv.add("user", task)
     for step in range(1, max_steps + 1):            # a hard cap, so it always ends
+        if window:
+            window.prepare(conv, registry.definitions())     # Level 4: clear or compact first
         request = conv.to_request()                  # the WHOLE history, every time
+        if window:
+            try:
+                window.check(request, registry.definitions())   # Level 4: does it fit?
+            except WindowFull as err:
+                return RunResult("window_full", str(err), step, conv)
         if transcript:
             transcript.log("request", {"step": step, "messages": request})
         try:

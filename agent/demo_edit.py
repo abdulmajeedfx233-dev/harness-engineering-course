@@ -82,3 +82,9 @@ HELP_EVERYWHERE = [
     ask("call_14", "view_file", {"path": ORDERS}, "One last look at the longest file."),
     answer("Every function in shop/ has help text now."),
 ]
+
+
+# Level 4 cliffhanger: a new run, with nothing from yesterday in its window. One prepared reply.
+WHAT_WERE_WE_DOING = [
+    answer("I can't tell. This is the first message I can see."),
+]
