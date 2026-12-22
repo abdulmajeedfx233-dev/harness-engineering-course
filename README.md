@@ -86,6 +86,20 @@ many times, so they take minutes on a busy PC.
 Known limits of Level 6: a model's thinking blocks are kept in memory but not written to the session log, so a resumed run of a
 thinking model loses them; after a resume the token count may come out a little higher, never lower; a plan is not rebuilt on resume.
 
+## Level 7: workflows (`agent/workflows`)
+Level 7 only adds files: nothing from Levels 1 to 6 imports it, and `tests/agent/test_level7_steps.py` checks with git that no older
+file was changed or deleted since tag `video-06`.
+- `step.py` (ask_once, run_chain, gates), `structured.py` (Shape, ask_for), `router.py`, `triage.py`, `parallel.py` (run_all, vote),
+  `improve.py`, `graph.py` (saved after every node), `shared.py` (SharedMeter: hold and settle), `split.py`
+- `agent/demo_workflows.py`: the prepared answers of the stand-in; `examples/ticket_labels.txt`: the key for the 20 tickets
+```
+python -m examples.where_it_went            # chain_gate, fill_the_form, right_shape, route_tickets, side_by_side, vote_sums,
+python -m examples.night_graph --fresh      # rewrite_reply, one_budget, split_at_runtime; --crash-at T-13 stops the night graph halfway
+python -m examples.night_shift --max-tokens 60000
+python -m examples.audit_alone              # one agent, one big job: it runs out of window
+python -m pytest tests/agent -k level7
+```
+
 ## Two interpreters (Level 4)
 Everything runs with the course venv (the Level 3 numbers 41 / 2,249 / 5,836 / 9,744 / 66,922 need pytest, which the venv has).
 The embedding model (all-MiniLM-L6-v2, `courses/harness-engineering/models/`) runs ONLY in `build_index.py`, under the system

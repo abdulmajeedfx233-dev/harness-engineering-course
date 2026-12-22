@@ -1,0 +1,20 @@
+T-01 refunds  A refund that is one cent short is a question about refund rounding.
+T-02 refunds  The refund total does not match the share paid: a refund question.
+T-03 refunds  Asks whether a full refund gives back exactly what was paid.
+T-04 refunds  Asks what happens when the refund is for more units than were bought.
+T-05 pricing  The price shows three decimals instead of cents: a price rounding question.
+T-06 pricing  A price that ends in half a cent was rounded down on an invoice.
+T-07 pricing  A percent discount that takes off too much: a price question.
+T-08 pricing  A discount over 100 percent gave a negative total: a price question.
+T-09 catalog  A product that no longer exists shows a plain error: a catalog question.
+T-10 catalog  A product has no name on the receipt: product data, so the catalog.
+T-11 orders   The customer bought the mug and the label says CAP-04: the wrong thing was packed, so it is an order problem, not a catalog problem. Our own judgement; the word SKU in the ticket points at the catalog.
+T-12 catalog  A made-up SKU gives an error with no help text: looking up a product.
+T-13 cart     An empty cart does not cost zero.
+T-14 cart     Two mugs were added and the cart shows one.
+T-15 cart     The basket subtotal ignores the second pin.
+T-16 cart     The basket still holds old items after checkout.
+T-17 orders   An order total differs from the sum of its lines.
+T-18 orders   An order shows two lines for three things bought.
+T-19 orders   Two orders have the same number.
+T-20 orders   An order confirmation has no total.
