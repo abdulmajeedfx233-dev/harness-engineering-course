@@ -1,0 +1,8 @@
+Ticket T-02
+From: customer2@example.com
+Subject: Partial refund looks wrong
+
+Two items came back and the refund total does not match the share I paid.
+
+Thanks,
+A customer of example.com

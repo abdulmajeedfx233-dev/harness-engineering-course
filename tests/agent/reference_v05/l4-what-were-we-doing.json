@@ -1,0 +1,170 @@
+{
+"asked": [],
+"definitions": [
+[
+{
+"description": "Find files by name. Use it when you know roughly what a file is called. Returns the paths of files whose name contains your text, 20 at most. To look for words inside files, use search_text instead.",
+"name": "find_files",
+"schema": {
+"additionalProperties": false,
+"properties": {
+"folder": {
+"description": "Look only in this folder, e.g. shop. Leave it out to look everywhere",
+"type": "string"
+},
+"name": {
+"description": "Part of the file name, e.g. refund",
+"type": "string"
+}
+},
+"required": [
+"name"
+],
+"type": "object"
+}
+},
+{
+"description": "Find every line that contains some exact text, in all files or one folder. Use it to find where something is defined or used, before you view a file. Returns path, line number and line, 20 at most, with the total first. Capital and small letters must match. It does not understand patterns.",
+"name": "search_text",
+"schema": {
+"additionalProperties": false,
+"properties": {
+"folder": {
+"description": "Look only in this folder, e.g. shop. Leave it out to look everywhere",
+"type": "string"
+},
+"text": {
+"description": "The exact text to look for",
+"type": "string"
+}
+},
+"required": [
+"text"
+],
+"type": "object"
+}
+},
+{
+"description": "Show up to 100 lines of a file, with line numbers, and say how long the file is. Always view a file before you change it. For a long file, pass start. The numbers and the bar are not part of the file: never copy them into an edit.",
+"name": "view_file",
+"schema": {
+"additionalProperties": false,
+"properties": {
+"path": {
+"description": "Path relative to the project root, e.g. shop/refunds.py",
+"type": "string"
+},
+"start": {
+"description": "First line to show",
+"type": "integer"
+}
+},
+"required": [
+"path"
+],
+"type": "object"
+}
+},
+{
+"description": "Change one place in a file you have viewed. old_text must be copied exactly, spaces included, and must fit exactly one place; add a line above or below to make it unique. Everything outside old_text stays as it is. If anything is unclear, nothing is changed and you are told why. A person must approve each change.",
+"name": "replace_text",
+"schema": {
+"additionalProperties": false,
+"properties": {
+"new_text": {
+"description": "The text to put in its place",
+"type": "string"
+},
+"old_text": {
+"description": "The exact text to replace",
+"type": "string"
+},
+"path": {
+"description": "Path relative to the project root, e.g. shop/refunds.py",
+"type": "string"
+}
+},
+"required": [
+"path",
+"old_text",
+"new_text"
+],
+"type": "object"
+}
+},
+{
+"description": "Make a new file. It never replaces a file that exists: use replace_text for that. Missing folders are created. A person must approve each new file.",
+"name": "create_file",
+"schema": {
+"additionalProperties": false,
+"properties": {
+"content": {
+"description": "All the text of the new file",
+"type": "string"
+},
+"path": {
+"description": "Path relative to the project root, e.g. shop/refunds.py",
+"type": "string"
+}
+},
+"required": [
+"path",
+"content"
+],
+"type": "object"
+}
+},
+{
+"description": "Run the shop's tests and return how many passed and failed, plus one line for each failure. Use it before a change to see what fails, and after every change to check it. It takes no inputs.",
+"name": "run_tests",
+"schema": {
+"additionalProperties": false,
+"properties": {},
+"required": [],
+"type": "object"
+}
+},
+{
+"description": "Run one program inside the project and return its exit code and output. Use it only when no other tool fits. It is stopped after 30 seconds, it can't ask questions, and long output is cut in the middle. No pipes or other shell signs. A person must approve each command.",
+"name": "run_command",
+"schema": {
+"additionalProperties": false,
+"properties": {
+"command": {
+"description": "The program and its inputs, e.g. python -m pytest -q tests/shop",
+"type": "string"
+}
+},
+"required": [
+"command"
+],
+"type": "object"
+}
+}
+]
+],
+"exit_code": 0,
+"flags": [
+"--window"
+],
+"label": "l4-what-were-we-doing",
+"log": [],
+"printed": [
+"workspace: <ws> (a copy; your real shop/ is never touched)",
+"biggest request: 4,767 characters (limit 12,000)",
+"done after 1 steps: I can't tell. This is the first message I can see."
+],
+"requests": [
+[
+{
+"content": "You maintain the example-shop code for example.com.\nRead the project notes (AGENTS.md) first: they say where things are.\nLook before you change anything: search_text to find the place, view_file to read it.\nChange one place at a time with replace_text. Run the tests after every change.\nIf a tool result was cleared, call the tool again to get it back.\nWhen you finish, say what you changed and what the tests said.\n\n# example-shop notes\n\nWhere things are (every path below exists):\n- `shop/catalog.py`: products and `price_of`\n- `shop/cart.py`: `Cart.add`, `Cart.subtotal`\n- `shop/pricing.py`: money rounding, `to_money`, `line_total`\n- `shop/orders.py`: `Order`, `place_order`\n- `shop/refunds.py`: `refund_amount`\n- `tests/shop/`: the shop's tests; run them with run_tests\n\nHouse rules:\n- Money is Decimal, rounded to the nearest cent with `to_money`.\n- Do not edit `tests/shop/` unless the task says so.\n- One failing refund test is known and not part of unrelated jobs.",
+"role": "system"
+},
+{
+"content": "Work on the next failing feature.",
+"role": "user"
+}
+]
+],
+"script": "what-were-we-doing"
+}

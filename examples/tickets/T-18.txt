@@ -1,0 +1,8 @@
+Ticket T-18
+From: customer18@example.com
+Subject: Order line missing
+
+Order 1061 shows two lines but I bought three things.
+
+Thanks,
+A customer of example.com

@@ -23,7 +23,9 @@ class MessagesStyle:
             elif block["type"] == "tool_use":
                 calls.append(tool_call(block["id"], block["name"], block["input"]))
         stop = STOP_REASONS.get(data["stop_reason"], data["stop_reason"])
-        return ToolReply("".join(texts), calls, stop, data.get("usage"))
+        kept = [b for b in data["content"] if b["type"] in ("thinking", "redacted_thinking")]
+        raw = list(data["content"]) if kept else None     # Level 6: keep the blocks, send them back
+        return ToolReply("".join(texts), calls, stop, data.get("usage"), raw)
 
     def to_request(self, messages, tools):
         """Our history and tool list -> a request body in this shape."""
@@ -43,6 +45,8 @@ class MessagesStyle:
                     body["messages"][-1]["content"].append(block)
                 else:
                     body["messages"].append({"role": "user", "content": [block]})
+            elif m["role"] == "assistant" and m.get("raw"):
+                body["messages"].append({"role": "assistant", "content": m["raw"]})   # untouched
             elif m["role"] == "assistant":
                 blocks = []
                 if m["content"]:

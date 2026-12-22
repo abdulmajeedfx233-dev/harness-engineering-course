@@ -9,6 +9,7 @@ import tempfile
 from agent.demo import ORDERS_DOCSTRING, REFUND_FIX
 from agent.context.clearing import ClearRule
 from agent.context.window import Window
+from agent.demo_control import CONTROL_SCRIPTS
 from agent.demo_memory import MEMORY_SCRIPTS
 from agent.demo_edit import DOCSTRING_EDIT, HELP_EVERYWHERE, REFUND_EDIT, WHAT_WERE_WE_DOING
 from agent.loop import run_agent
@@ -85,6 +86,12 @@ SCRIPTS = {"refund": (REFUND_FIX, coding_tools),
            "what-were-we-doing": (WHAT_WERE_WE_DOING, precise_tools)}
 for _name, _replies in MEMORY_SCRIPTS.items():            # Level 5: the memory demos use the same precise tools
     SCRIPTS[_name] = (_replies, precise_tools)
+SCRIPTS.update(CONTROL_SCRIPTS)                           # Level 6: the rule-following stand-in and its scripts
+
+
+def make_model(replies, start=0):
+    """A list of prepared replies is replayed; a function makes a model that follows rules (Level 6)."""
+    return replies() if callable(replies) else ScriptedToolModel(replies, start=start)
 
 
 def question(call):
@@ -126,6 +133,12 @@ def make_parser():
     parser.add_argument("--session", help="Level 5: the name of this session in .agent/sessions/")
     parser.add_argument("--crash-in-tool", type=int, default=None,
                         help="Level 5 demo switch: end the process (exit code 3) after step N's tool ran")
+    parser.add_argument("--control", default="",
+                        help="Level 6 (needs --memory): budget,guard,verify,plan,ask or all")
+    parser.add_argument("--max-tokens", type=int, default=None, help="Level 6: token limit (turns the budget part on)")
+    parser.add_argument("--max-seconds", type=float, default=None, help="Level 6: seconds limit (budget part)")
+    parser.add_argument("--budget", type=float, default=None, help="Level 6: money limit in dollars (needs --price)")
+    parser.add_argument("--price", default=None, help="Level 6: dollars per million tokens, IN,OUT (typed, never assumed)")
     return parser
 
 
@@ -165,6 +178,10 @@ def main(argv=None, input_fn=None, print_fn=print):
                 "revert": lambda: runner.revert_command(args, print_fn),
                 "tidy-notes": lambda: runner.tidy_command(args, print_fn)}[args.command]()
     args = make_parser().parse_args(argv)
+    asked = args.control or args.max_tokens or args.max_seconds or args.budget is not None
+    if asked and not args.memory:
+        print_fn("--control and the budget flags need --memory (the report is saved next to the session log).")
+        return 2
     if args.memory:
         from agent.memory import runner
         return runner.run_command(args, input_fn, print_fn)
@@ -184,7 +201,7 @@ def main(argv=None, input_fn=None, print_fn=print):
 
     replies, toolset = SCRIPTS[args.script]
     window = make_window(workspace, args.limit) if args.window else None
-    result = run_agent(args.task, ScriptedToolModel(replies),
+    result = run_agent(args.task, make_model(replies),
                        toolset(workspace), system=SYSTEM_PROMPT, window=window,
                        max_steps=args.max_steps, approve=approve,
                        transcript=Transcript(os.path.join(workspace, "runs", "agent.jsonl")),

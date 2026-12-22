@@ -1,0 +1,8 @@
+Ticket T-14
+From: customer14@example.com
+Subject: Cart quantity
+
+I added the mug twice and the cart shows one.
+
+Thanks,
+A customer of example.com

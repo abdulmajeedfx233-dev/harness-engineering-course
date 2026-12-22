@@ -1,0 +1,8 @@
+Ticket T-20
+From: customer20@example.com
+Subject: Order confirmation text
+
+The confirmation email for order 1070 has no total.
+
+Thanks,
+A customer of example.com

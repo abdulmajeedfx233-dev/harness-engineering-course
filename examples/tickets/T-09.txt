@@ -1,0 +1,8 @@
+Ticket T-09
+From: customer9@example.com
+Subject: Unknown product error
+
+The page shows a plain error when I open a product that no longer exists.
+
+Thanks,
+A customer of example.com

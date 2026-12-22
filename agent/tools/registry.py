@@ -9,7 +9,7 @@ class Tool:
     """One tool: a name and description for the model, a schema, and a function."""
 
     def __init__(self, name, description, schema, func, needs_ok=False,
-                 idempotent=False, already_done=None):
+                 idempotent=False, already_done=None, waits=False):
         self.name = name                   # what the model calls it
         self.description = description     # when and how to use it, for the model
         self.schema = schema               # JSON Schema for its inputs
@@ -17,6 +17,7 @@ class Tool:
         self.needs_ok = needs_ok           # True: a person must approve each call
         self.idempotent = idempotent       # Level 5: running it twice is the same as once
         self.already_done = already_done   # Level 5: already_done(args) -> was its effect made?
+        self.waits = waits                 # Level 6: waiting for something outside; repeats are not a loop
 
 
 def clip(text, limit=MAX_RESULT_CHARS):

@@ -1,0 +1,8 @@
+Ticket T-15
+From: customer15@example.com
+Subject: Basket subtotal
+
+The subtotal in my basket ignores the second pin.
+
+Thanks,
+A customer of example.com

@@ -1,0 +1,8 @@
+Ticket T-01
+From: customer1@example.com
+Subject: Refund one cent short
+
+I returned one shirt from order 1042 and the refund is one cent lower than I expected.
+
+Thanks,
+A customer of example.com

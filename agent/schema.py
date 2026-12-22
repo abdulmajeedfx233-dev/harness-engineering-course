@@ -20,16 +20,19 @@ def tool_result(call_id, content, is_error=False):
 class ToolReply:
     """One model reply in our format: Level 1's three things, plus tool calls."""
 
-    def __init__(self, text="", tool_calls=None, stop_reason=DONE, usage=None):
+    def __init__(self, text="", tool_calls=None, stop_reason=DONE, usage=None, raw=None):
         if tool_calls is None:
             tool_calls = []                # a fresh empty list for each reply
         self.text = text                   # what the model wrote (may be empty)
         self.tool_calls = tool_calls       # what it asked us to run
         self.stop_reason = stop_reason     # DONE, WANTS_TOOLS or CUT_OFF
         self.usage = usage                 # token counts, if a provider sent them
+        self.raw = raw                     # Level 6: the provider's own blocks (thinking), kept untouched
 
 
 def assistant_message(reply):
     """The model's reply as a message for the history, tool calls included."""
-    return {"role": "assistant", "content": reply.text,
-            "tool_calls": reply.tool_calls}
+    message = {"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls}
+    if reply.raw is not None:              # Level 6: thinking blocks must go back unchanged
+        message["raw"] = reply.raw
+    return message

@@ -1,0 +1,8 @@
+Ticket T-16
+From: customer16@example.com
+Subject: Basket will not clear
+
+After checkout the basket still holds my old items.
+
+Thanks,
+A customer of example.com

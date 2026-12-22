@@ -1,0 +1,8 @@
+Ticket T-06
+From: customer6@example.com
+Subject: Half cent rounding
+
+A price ending in half a cent was rounded down on my invoice.
+
+Thanks,
+A customer of example.com

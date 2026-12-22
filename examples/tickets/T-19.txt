@@ -1,0 +1,8 @@
+Ticket T-19
+From: customer19@example.com
+Subject: Order number reused
+
+Two of my orders have the same number.
+
+Thanks,
+A customer of example.com

@@ -1,0 +1,8 @@
+Ticket T-05
+From: customer5@example.com
+Subject: Price shows too many digits
+
+The tee price in my email has three decimals. It should be in cents.
+
+Thanks,
+A customer of example.com

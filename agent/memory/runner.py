@@ -4,6 +4,9 @@ import json
 import os
 import shutil
 
+from agent.control import stop as stop_report
+from agent.control.control import build, parse_control
+from agent.control.policy import Limits
 from agent.loop import run_agent
 from agent.memory import checkpoint, tasks
 from agent.memory.notes import NoteStore, tidy
@@ -112,10 +115,54 @@ def report_line(print_fn, cli, step, call, result):
             print_fn("    " + extra)
 
 
+def parse_price(text):
+    """'1,5' -> (1.0, 5.0): dollars per million tokens in and out. A price is typed, never assumed."""
+    if text is None:
+        return None
+    try:
+        price_in, price_out = (float(x) for x in text.split(","))
+    except ValueError:
+        raise ValueError("--price needs two numbers, like --price 1,5 (dollars per million tokens in, out)") from None
+    return price_in, price_out
+
+
+def limits_of(args, parts):
+    """The four limits from the flags. --max-steps is the steps meter only when the budget part is on."""
+    return Limits(steps=args.max_steps if "budget" in parts else None, tokens=args.max_tokens,
+                  seconds=args.max_seconds, money=args.budget, price=parse_price(args.price))
+
+
+def control_parts(args):
+    """Which control parts the flags switch on. A budget flag switches the budget part on."""
+    parts = parse_control(args.control) if args.control else set()
+    if args.max_tokens or args.max_seconds or args.budget is not None:
+        parts.add("budget")
+    return parts
+
+
+def limits_meta(limits):
+    return {"steps": limits.steps, "tokens": limits.tokens, "seconds": limits.seconds,
+            "money": limits.money, "price": limits.price}
+
+
+def finish_report(result, ws, session, print_fn):
+    """Print the stop report last, and save it next to the session log."""
+    if result.report is None:
+        return
+    text = stop_report.render(result.report)
+    path = stop_report.save(ws, session, text)
+    print_fn("stop report:")
+    for line in text.split("\n"):
+        print_fn("  " + line)
+    print_fn("saved: " + os.path.relpath(path, ws).replace(os.sep, "/"))
+
+
 def run_command(args, input_fn, print_fn):
     from agent import cli
     try:
         parts = parse_parts(args.memory)
+        wanted = control_parts(args)
+        limits = limits_of(args, wanted)
     except ValueError as err:
         print_fn(str(err))
         return 2
@@ -145,6 +192,14 @@ def run_command(args, input_fn, print_fn):
         system += "\n\n# Start-up brief\n" + brief.text
         print_fn(f"start-up brief: {brief.size:,} characters; the memory tools add {extra:,} characters of definitions to every request")
     baseline, after_step, commits = start_checkpoints(ws, parts, session, log, print_fn, cli.target)
+    control = build(wanted, ws, limits, registry, say=print_fn) if wanted else None
+    if control and after_step:                               # Level 6: the report names the last save point
+        control.saved = checkpoint.short(ws)
+        checkpoint_step = after_step
+
+        def after_step(step, calls):
+            checkpoint_step(step, calls)
+            control.saved = commits[-1] if commits else control.saved
 
     def approve(call):
         return input_fn(cli.question(call)).strip().lower() == "y"
@@ -153,13 +208,18 @@ def run_command(args, input_fn, print_fn):
         report_line(print_fn, cli, step, call, result)
 
     meta = {"script": args.script, "memory": sorted(parts), "max_steps": args.max_steps}
-    result = run_agent(args.task, ScriptedToolModel(replies), registry, system=system, max_steps=args.max_steps,
+    if control:
+        meta.update(control=sorted(wanted), limits=limits_meta(limits))
+        print_fn(f"control: {', '.join(p for p in ('budget', 'guard', 'verify', 'plan', 'ask') if p in wanted)}")
+    result = run_agent(args.task, cli.make_model(replies), registry, system=system, max_steps=args.max_steps,
                        approve=approve, transcript=Transcript(os.path.join(ws, "runs", "agent.jsonl")),
-                       report=report, log=log, after_step=after_step, crash_in_tool=args.crash_in_tool, meta=meta)
+                       report=report, log=log, after_step=after_step, crash_in_tool=args.crash_in_tool, meta=meta,
+                       control=control)
     print_fn(f"{result.stop} after {result.steps} steps: {result.text}")
     changed = [p for p, t in cli.snapshot(ws).items() if before_files.get(p) != t]
     print_fn("files changed in shop/: " + (", ".join(changed) if changed else "none"))
     end_of_session(ws, parts, session, result, commits, before_features, baseline, log, print_fn)
+    finish_report(result, ws, session, print_fn)
     return 0 if result.stop == "done" else 1
 
 
@@ -197,10 +257,17 @@ def resume_command(args, input_fn, print_fn):
     def report(step, call, result):
         report_line(print_fn, cli, step, call, result)
 
-    model = ScriptedToolModel(replies, start=len(rep.replies))
+    model = cli.make_model(replies, start=len(rep.replies))
+    control = None
+    if rep.start.get("control"):                              # Level 6: a crash is not a free refill
+        saved = rep.start["limits"]
+        price = tuple(saved["price"]) if saved["price"] else None
+        limits = Limits(saved["steps"], saved["tokens"], saved["seconds"], saved["money"], price)
+        control = build(set(rep.start["control"]), ws, limits, registry, say=print_fn)
+        control.catch_up(events, registry.definitions(), rep.system)
     result = run_agent(rep.task, model, registry, system=rep.system, max_steps=rep.start.get("max_steps", args.max_steps),
                        approve=approve, transcript=Transcript(os.path.join(ws, "runs", "agent.jsonl")), report=report,
-                       log=log, resume=resume, after_step=after_step)
+                       log=log, resume=resume, after_step=after_step, control=control)
     print_fn(f"{result.stop} after {result.steps} steps: {result.text}")
     now, _ = read_events(path)
     done = replay(now)
@@ -209,6 +276,7 @@ def resume_command(args, input_fn, print_fn):
     reference = args.reference or os.path.join(cli.PROJECT, "runs", "v04")
     print_fn(compare_shop(ws, reference))
     end_of_session(ws, parts, args.session, result, commits, before_features, baseline, log, print_fn)
+    finish_report(result, ws, args.session, print_fn)
     return 0 if result.stop == "done" else 1
 
 

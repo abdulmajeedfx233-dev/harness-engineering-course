@@ -1,0 +1,8 @@
+Ticket T-03
+From: customer3@example.com
+Subject: Refund for a whole line
+
+Please confirm a full refund on order 1050 gives back exactly what I paid.
+
+Thanks,
+A customer of example.com

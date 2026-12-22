@@ -1,0 +1,8 @@
+Ticket T-07
+From: customer7@example.com
+Subject: Discount applied twice?
+
+I used a 5 percent code and the total looks lower than 5 percent.
+
+Thanks,
+A customer of example.com

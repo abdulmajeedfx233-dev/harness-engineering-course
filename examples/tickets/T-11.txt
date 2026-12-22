@@ -1,0 +1,8 @@
+Ticket T-11
+From: customer11@example.com
+Subject: Wrong SKU on label
+
+The label printed CAP-04 but I bought the mug.
+
+Thanks,
+A customer of example.com

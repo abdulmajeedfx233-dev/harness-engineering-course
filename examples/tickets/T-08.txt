@@ -1,0 +1,8 @@
+Ticket T-08
+From: customer8@example.com
+Subject: Discount over 100
+
+A code gave me a negative total. Is that allowed?
+
+Thanks,
+A customer of example.com

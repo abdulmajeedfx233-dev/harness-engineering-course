@@ -1,4 +1,4 @@
-# example-shop (tag `video-05`: Level 5, memory and state; `video-04` is Level 4, context engineering; `video-03` is the Level 3 tools; `video-02` is the Level 2 agent, `video-01` the Level 1 shell)
+# example-shop (tag `video-06`: Level 6, planning and control flow; `video-05` is Level 5, memory and state; `video-04` is Level 4, context engineering; `video-03` is the Level 3 tools; `video-02` is the Level 2 agent, `video-01` the Level 1 shell)
 
 A tiny made-up online shop for `example.com`, plus the coding-agent harness built
 in the Stack Unpacked course "AI Agent Harness Engineering". Every product, price,
@@ -20,6 +20,10 @@ name and address is invented. No API keys, no accounts, no network: the model is
   `checkpoint.py` (a git commit per verified step, only in the workspace's own repository), `tasks.py` (feature list, progress diary,
   start-up brief), `notes.py` (notes with rules, scores, the audit and clean-up), `skills.py`, `tools.py` (the memory tools),
   `runner.py` (the commands), `build_memory_index.py` (runs the embedding model once) and the generated `memory_index.json`.
+- `agent/control/` Level 6: `stop.py` (why a run ends, the eight-line stop report, `ask_person`), `policy.py` (four meters and the rule
+  "two steps must fit"), `loopguard.py` (nothing new), `verify.py` (who says done), `plan.py` (a plan with proof), `control.py` (the one object
+  the loop knows). `agent/providers/reactive.py` is the stand-in that follows prepared rules; `agent/demo_control.py` holds its rules,
+  plans and the ticket lists; `agent/demo_checks/` holds the stronger F2 check (never copied into `tests/shop`).
 - `agent/skills/` three skills (`SKILL.md` each): `run-and-read-tests`, `write-a-shop-test`, `add-help-text`.
 - `agent/prompts/` `system.md` and `shop_notes.md`; `copy_project` writes the notes into each workspace as `AGENTS.md`.
 - `tests/agent/` unit tests for the harness, the agent loop and the on-screen examples (all pass).
@@ -28,7 +32,7 @@ name and address is invented. No API keys, no accounts, no network: the model is
 ## Run
 ```
 python -m pip install pytest          # once
-python -I -m pytest tests/agent       # 141 passed (8 Level 1, 18 Level 2, 28 Level 3, 40 Level 4, 47 Level 5)
+python -I -m pytest tests/agent       # 228 passed (8 Level 1, 18 Level 2, 28 Level 3, 40 Level 4, 47 Level 5, 87 Level 6)
 python -I -m pytest tests/shop        # 1 failed, 5 passed (the seeded bug)
 python -I run_checks.py               # everything above, plus the examples
 python -m agent.chat                  # chat with the scripted model (type quit to stop)
@@ -59,6 +63,28 @@ py -3 -I agent/memory/build_memory_index.py                     # rebuilds memor
 ```
 Without `--memory`, `run` behaves exactly as in Level 4. Session logs and notes live in `.agent/` (git-ignored, append-only,
 never rewound); `features.json` and `PROGRESS.md` are committed with the code. Level 5 captures: `python course/tools/capture_v05.py`.
+
+## Level 6: planning and control flow (needs `--memory`)
+Four words: stop, retry, replan, ask. `--control` switches the parts on by name; with it off, nothing from Levels 1 to 5 changes
+(`tests/agent/test_level6_off.py` compares 17 runs with files saved from tag `video-05`).
+```
+python -m agent run "Work on the next failing feature." --script stuck-on-refund --memory all --session s5 --workspace runs/v06-base-copy \
+       --control budget,guard,verify,plan,ask      # or: --control all
+       --max-tokens 15000 --max-seconds 60         # either switches the budget part on; --max-steps is then its steps meter
+       --budget 0.50 --price 1,5                   # money needs a typed price (dollars per million tokens in, out); never assumed
+python -m agent run "..." --script refund-claims|refund-repeats|refund-plan|ask-about-f6|always-done|help-one-plan ...   # Level 6 scripts
+python -m examples.why_it_loops runs/v05/.agent/sessions/s5.jsonl     # why it loops; loop_cost, hard_stop, same_news, guard_patterns,
+python -m examples.check_troubles broken|slow|edited                  # poll_or_loop, strong_check, plan_or_not, cap_shared,
+python -m examples.nightly_triage                                     # thinking_blocks, both_endings, nightly_triage
+python course/tools/capture_v06.py                                    # the Level 6 captures (copies runs/v06-base for every run)
+```
+The stop report (eight lines) is printed last and saved to `.agent/reports/<session>.txt`. A harness message is one user message that
+starts with `[harness]`; it is logged as its own event (`harness_message`) and always comes after all the tool results of its step.
+`python -I -m pytest tests/agent` has the Level 6 tests (`test_level6_*.py`); `off`, `end_to_end` and the Level 5 runs start pytest and git
+many times, so they take minutes on a busy PC.
+
+Known limits of Level 6: a model's thinking blocks are kept in memory but not written to the session log, so a resumed run of a
+thinking model loses them; after a resume the token count may come out a little higher, never lower; a plan is not rebuilt on resume.
 
 ## Two interpreters (Level 4)
 Everything runs with the course venv (the Level 3 numbers 41 / 2,249 / 5,836 / 9,744 / 66,922 need pytest, which the venv has).

@@ -1,0 +1,8 @@
+Ticket T-12
+From: customer12@example.com
+Subject: SKU lookup fails
+
+Typing a made-up SKU gives an error with no help text.
+
+Thanks,
+A customer of example.com

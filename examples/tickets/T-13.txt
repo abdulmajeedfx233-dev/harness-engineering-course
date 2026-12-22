@@ -1,0 +1,8 @@
+Ticket T-13
+From: customer13@example.com
+Subject: Empty cart total
+
+My empty cart says it costs something. It should be zero.
+
+Thanks,
+A customer of example.com

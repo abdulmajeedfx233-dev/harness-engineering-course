@@ -1,0 +1,8 @@
+Ticket T-04
+From: customer4@example.com
+Subject: Cannot refund more than I bought?
+
+I asked for a refund of four units but only bought three. What happens?
+
+Thanks,
+A customer of example.com

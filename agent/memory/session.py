@@ -104,6 +104,8 @@ def replay(events):
         elif kind == "tool_result":
             rep.results[event["result"]["tool_call_id"]] = event["result"]
             rep.conv.append(event["result"])
+        elif kind == "harness_message":
+            rep.conv.append({"role": "user", "content": event["text"]})
         elif kind == "end":
             rep.finished, rep.stop, rep.end = True, event["stop"], event
     rep.open_calls = [(call, call["id"] in started) for call in last_calls if call["id"] not in rep.results]
