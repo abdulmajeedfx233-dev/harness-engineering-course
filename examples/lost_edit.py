@@ -101,7 +101,7 @@ def gap(folder):
 
 
 if __name__ == "__main__":
-    print("1. A plain write: each helper reads the file, adds a line, writes it all back")
+    print("1. A plain write: each helper reads the file, changes one place, writes it back")
     folder = fresh("lost-plain")
     done = two_helpers(folder, plain=True)
     print("   helpers say:", [d.value.text for d in done], "| the file holds:", state(folder))

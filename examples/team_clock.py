@@ -29,8 +29,9 @@ if __name__ == "__main__":
           "is added to every call (pause added by us).")
     for at_once in (1, 4, 10):
         seconds, meter, team = run(root, groups, at_once)
-        longest = max(r.steps for r in team.reports)
+        # A request that was too big never went out: it is a step, but not a call.
+        longest = max(r.steps - (r.stop == "window_full") for r in team.reports)
         print(f"{at_once:2} at a time: {seconds:5.1f} seconds, {meter.calls} calls, "
               f"{meter.budget.spent:,} tokens")
-    print(f"floor: the longest helper takes {longest} steps, {longest * PAUSE:.1f} seconds, "
+    print(f"floor: the longest helper makes {longest} calls, {longest * PAUSE:.1f} seconds, "
           "however many you hire")
