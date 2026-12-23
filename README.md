@@ -100,6 +100,21 @@ python -m examples.audit_alone              # one agent, one big job: it runs ou
 python -m pytest tests/agent -k level7
 ```
 
+## Level 8: teams of helpers (`agent/team`)
+Level 8 only adds files: nothing from Levels 1 to 7 imports it, and `tests/agent/test_level8_team.py` checks with git that no older
+file was changed or deleted since tag `video-07`.
+- `brief.py` (Brief, the report form, pack), `share.py` (one worker's slice of the shared meter), `spawn.py` (Team, spawn_agent,
+  spawn_agents), `merge.py` (confirmed, invented, missing, never opened, dead), `handoff.py` (Desk, take_over)
+- `agent/demo_team.py`: the prepared rules of the stand-in lead and workers. They cannot judge; the harness around them is real.
+- The audits run on a frozen copy of tag `video-07` in the temporary folder, so the counts never change; the two-writer demos run in
+  a scratch copy of the shop under `runs/`.
+```
+python -m examples.answer_key               # one_helper, two_briefs, fences, team_clock, the_bill, lost_edit,
+python -m examples.audit_team --check       # manager_or_handoff, needs_order
+python -m examples.one_cent_apart           # --decided puts the rounding rule in the brief
+python -m pytest tests/agent -k level8
+```
+
 ## Two interpreters (Level 4)
 Everything runs with the course venv (the Level 3 numbers 41 / 2,249 / 5,836 / 9,744 / 66,922 need pytest, which the venv has).
 The embedding model (all-MiniLM-L6-v2, `courses/harness-engineering/models/`) runs ONLY in `build_index.py`, under the system
