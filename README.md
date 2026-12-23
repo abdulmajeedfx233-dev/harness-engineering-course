@@ -115,6 +115,26 @@ python -m examples.one_cent_apart           # --decided puts the rounding rule i
 python -m pytest tests/agent -k level8
 ```
 
+## Level 9: tools from another program (`agent/mcp`, needs Python 3.11 or newer for `tomllib`)
+Level 9 only adds files: nothing from Levels 1 to 8 imports it, and `tests/agent/test_level9_wire.py` checks with git that no older
+file was changed or deleted since tag `video-08`.
+- A teaching subset of the Model Context Protocol, version 2026-07-28: tools over standard input and output. Not built: resources,
+  prompts, questions back, servers over a network, signing in. The folder is `agent/mcp`, never a top-level `mcp`: the official
+  package has that name.
+- `wire.py` (one JSON object per line), `server_shop.py` with `orders_data.py` (the other team's program: 400 made-up orders),
+  `client.py` (start, ask, wait with two clocks, close), `bridge.py` (their tool becomes a Tool of ours), `servers.toml` (the guest
+  list: a server, and one fingerprint per tool), `tool_search.py` (`find_tools` instead of two hundred definitions)
+- To allow a tool: read what `python -m examples.show_tools orders` prints, then paste its last lines into `servers.toml`.
+- The bad copies of the server (`examples/_*_server.py`) have their faults on purpose. `send_email` in `mug_reviews` only writes a file.
+```
+python -m examples.by_hand                  # plug_count, what_it_holds, what_it_can_see, late_answer, plugged_in, loop_trap,
+python -m examples.four_faults              # two_noes, dies_once, none_left, same_name, guest_list, two_hundred, find_miss,
+python -m examples.mug_reviews              # through_window, through_program
+python -m pytest tests/agent -k level9      # starts real server programs: seconds on a quiet PC, minutes on a busy one
+```
+Known limits of Level 9: tools found by `find_tools` live in the registry of that run only, so after a Video 5 resume they must be
+found again; if our own program is stopped by force while a server hangs, that server can stay behind.
+
 ## Two interpreters (Level 4)
 Everything runs with the course venv (the Level 3 numbers 41 / 2,249 / 5,836 / 9,744 / 66,922 need pytest, which the venv has).
 The embedding model (all-MiniLM-L6-v2, `courses/harness-engineering/models/`) runs ONLY in `build_index.py`, under the system

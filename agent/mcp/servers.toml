@@ -1,0 +1,10 @@
+# The guest list. A server that is not here is never started.
+# Each tool we allow is written as name = fingerprint. A person pastes these lines after
+# reading the descriptions: python -m examples.show_tools orders
+[orders]
+command = ["python", "-m", "agent.mcp.server_shop"]
+
+[orders.allow]
+get_order = "54fa97a0"
+list_orders = "a60d7786"
+get_reviews = "afd97f15"
